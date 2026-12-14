@@ -5,8 +5,10 @@ events. Logging is mandatory in the native HAL launch and result-commit operatio
 The agent decides whether a job may run; HAL makes those decisions durable. User
 workloads receive neither an audit-writing interface nor the signing key.
 
-This feature applies to the shared agent profile. It does not add an agent audit
-trail to the legacy profile or the native benchmark baseline.
+This document describes the shared agent's audit chain. The audited without-agent
+profile has its own signed journal and verification path; see
+[NATIVE_AUDIT_BENCHMARKS.md](NATIVE_AUDIT_BENCHMARKS.md). Those records must not be
+presented as agent-signed evidence. Here, management means the work orchestrator.
 
 ## What happens for a job
 
@@ -70,7 +72,7 @@ are **agent-signed records tied to that verified identity**, not a new hardware
 attestation quote for every event or proof of continuous runtime integrity.
 Event timestamps are the VM/service clock; sequence numbers establish log order.
 
-The gateway also keeps bounded local operational records of rejections that
+The HTTP network interface also keeps bounded local operational records of rejections that
 occur before the agent is reached. Those records are explicitly separate and
 are not agent-signed or hardware-attested.
 
@@ -120,7 +122,7 @@ sandboxes and volatile agent credential directory. The directory is private, the
 file is private, and only one runtime can hold its journal lock. Each append is
 flushed to durable storage before proceeding. On management, verified history and
 checkpoints live in `<state_dir>/state.sqlite3` with SQLite full synchronization.
-The execution service's database holds its separate gateway operational records.
+The execution service's database holds separate network-interface operational records.
 
 The execution `audit_max_bytes` setting defaults to 256 MiB (allowed: 1 MiB–4 GiB).
 Management `audit_max_records` defaults to 200,000 (allowed: 1,000–5,000,000).

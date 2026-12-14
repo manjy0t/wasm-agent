@@ -1,4 +1,4 @@
-"""Audited native control plane. No Wasm agent, code cache or attestation claim.
+"""Audited control plane without the Wasm agent or an attestation claim.
 
 Execution signs and commits its journal locally; management independently checks
 and persists that journal before acknowledging a result. Keys never enter a broker.
@@ -190,7 +190,7 @@ class NativeExecution(Execution):
         completion = dict(metadata, outcome=outcome, cache_status=result['cache_status'],
                           sandbox=dict(profile='in-process', runtime='native'))
         if outcome == 'completed':
-            require(result['cache_status'] == 'bypass', 'Native cache reuse forbidden', 503)
+            require(result['cache_status'] == 'bypass', 'Result does not match the selected execution profile', 503)
             completion['result_sha256'] = digest(bytes.fromhex(result['result']['hex']))
         result.update(execution_architecture=PROFILE, build=self.build)
         result['configuration']['audit_log'] = FORMAT
@@ -250,7 +250,7 @@ class NativeManagement(Management):
         from .policy import certificate
         doc = certificate(body['document'], self.config)
         job = body['job']
-        require(body['isolation'] == 'in-process' and job['cache'] == 'bypass', 'Native requires cache bypass and in-process isolation')
+        require(body['isolation'] == 'in-process' and job['cache'] == 'bypass', 'Request options do not match the selected execution profile')
         metadata = dict(tenant=doc['subject'], user_key=doc['public_key'], job_id=job['job_id'],
                         artifact_sha256=job['sha256'], vm_id=self.identity['vm_id'])
         self.collect_audit()

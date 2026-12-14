@@ -104,10 +104,10 @@ New-Item -ItemType Directory -Path $HalResults | Out-Null
 & $HalPython fleet.py bench --client state/alice.json --workloads matrix-multiply --jobs 100 --concurrency 1 --cache reuse --output "$HalResults/matrix-reuse"
 ```
 
-For repeated mixed-workload tests at concurrency 1, 2, 4 and 8, with bypass and reuse:
+For repeated mixed-workload agent tests at concurrency 1, 2 and 4, with cache reuse:
 
 ```powershell
-& $HalPython benchmarks/run_matrix.py --client state/alice.json --workloads all --jobs 150 --repeats 3 --output "$HalResults/agent-matrix"
+& $HalPython benchmarks/run_matrix.py --client state/alice.json --workloads all --jobs 150 --repeats 3 --cache reuse --fully-warmed --record-startup --output "$HalResults/agent-matrix"
 ```
 
 `--jobs` is the total in each batch, shared across selected functions. The matrix saves reuse warm-ups separately. Preserve misses and failed/unknown jobs in the analysis. Keep the client machine/location the same across comparisons; moving the load generator from a Mac to Windows can change client timings.
@@ -128,11 +128,23 @@ Changing a client profile does not switch the running services. Once native mode
 is ready, use its client profile for these commands:
 
 ```powershell
-& $HalPython fleet.py run --client state/alice.json --workload matrix-multiply --cache bypass --expect-mode native --expect-isolation in-process
-& $HalPython benchmarks/run_matrix.py --client state/alice.json --workloads all --jobs 150 --repeats 3 --expect-mode native --expect-isolation in-process --output "$HalResults/native-matrix"
+& $HalPython fleet.py run --client state/alice.json --workload matrix-multiply --expect-mode native --expect-isolation in-process
+& $HalPython benchmarks/run_matrix.py --client state/alice.json --workloads all --jobs 150 --repeats 3 --record-startup --expect-mode native --expect-isolation in-process --output "$HalResults/native-matrix"
 ```
 
-Restore the execution service to `wasm` before agent tests. Native mode accepts only bypass. The two profiles retain their existing different isolation/resource boundaries.
+Restore the execution service to `wasm` before agent tests. Native means execution without the Wasm orchestration agent. The two profiles retain their existing different isolation/resource boundaries.
+
+For one mixed matrix plus all 15 individual-function matrices, use the fixed
+profiles in `benchmarks/run_all.py`. Each command needs its corresponding service
+deployment and client; it does not switch the servers:
+
+```powershell
+& $HalPython benchmarks/run_all.py agent --client state/alice-agent.json --output "$HalResults/agent-all"
+& $HalPython benchmarks/run_all.py native --client state/alice-native.json --output "$HalResults/native-all"
+```
+
+Each campaign uses its profile's benchmark settings.
+See [benchmarks/README.md](benchmarks/README.md) for counts and phases.
 
 ## 5. Operator: automatic deployment from Windows
 

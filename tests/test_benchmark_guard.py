@@ -50,6 +50,9 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(summary['phase'], 'warmup')
         with self.assertRaisesRegex(Error, 'not measured'):
             verify_batch(folder)
+        preparation = verify_batch(folder, expected_phase='warmup')
+        self.assertTrue(preparation['verified'])
+        self.assertFalse(preparation['eligible_for_measurement'])
         for path in folder.glob('*.json*'):
             raw = path.read_text()
             self.assertNotIn('"token":', raw)

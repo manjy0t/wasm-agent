@@ -123,7 +123,7 @@ class Client:
                 'Attested session expires soon; reopen session before submitting. No job was submitted.', 409, 'session_changed')
         require(self.session['mode'] == expected_mode and self.session['isolation'] == expected_isolation,
                 'Execution profile differs from the requested benchmark profile')
-        require(expected_mode != 'native' or cache == 'bypass', 'Native mode requires cache bypass')
+        require(expected_mode != 'native' or cache == 'bypass', 'Request options do not match the selected execution profile')
         # Renew a long-running client's public document without changing its key,
         # grants, broker, container or cache. A revoked user cannot renew.
         from .common import parse
@@ -233,7 +233,7 @@ def distribution(values):
 def benchmark(client, cases, jobs, concurrency, cache, output, mode, isolation, *, experiment=None, phase='measured'):
     require(1 <= jobs <= 100000 and 1 <= concurrency <= 128, 'Invalid job count/concurrency')
     require(cases and phase in ('startup', 'warmup', 'measured'), 'Choose workloads and a valid phase')
-    require(mode != 'native' or cache == 'bypass', 'Native benchmark forbids cache reuse')
+    require(mode != 'native' or cache == 'bypass', 'Request options do not match the selected execution profile')
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     if experiment is None:

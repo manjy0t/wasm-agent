@@ -19,7 +19,6 @@ the new benchmark runner refuses to put legacy service responses into a new run.
 | Property | Audited native | Managed agent |
 |---|---|---|
 | Broker creation | Native execution service / native host | Wasm agent requests creation through native HAL |
-| Workload code reuse | Forbidden; download and prepare each request | `bypass` or `reuse`, recorded per batch |
 | Workload instance | Fresh for each request | Fresh for each request, including cache hits |
 | Local audit writer | Native Python execution gateway | Native Rust journal used by the agent HAL |
 | Local persistence | SQLite WAL, `synchronous=FULL` | Append journal, `sync_all` |
@@ -42,8 +41,8 @@ identical. Do not describe the resulting difference as the cost of the agent alo
 3. The execution gateway persists a signed `job_accepted` record **before** calling
    the user's native broker. The gateway's audit key never goes into the broker.
 4. The existing native broker downloads and prepares the workload, runs a fresh
-   instance and returns its result. Native reuse is rejected by client, gateway
-   and the existing Rust host. No native cache is opened or populated.
+   instance and returns its result. This path runs without the Wasm orchestration
+   agent.
 5. The gateway persists `result_committed`, including the result digest, job ID,
    user, artifact, rule digest, revision, outcome and cache status. It then signs
    the response with a reference to that record.
@@ -227,20 +226,20 @@ pinned to their intended execution architecture.
 
 # On management: select native mode (or start the standalone native services).
 $NativeResults = "results/native-audited-$([guid]::NewGuid().ToString())"
-& $HalPython benchmarks/run_matrix.py --client state/alice-native-audited.json --workloads $HalCases --jobs 100 --repeats 3 --concurrencies 1,2,4 --expect-mode native --expect-isolation in-process --output $NativeResults
+& $HalPython benchmarks/run_matrix.py --client state/alice-native-audited.json --workloads $HalCases --jobs 150 --repeats 3 --concurrencies 1,2,4 --record-startup --expect-mode native --expect-isolation in-process --output $NativeResults
 if ($LASTEXITCODE -ne 0) { throw "Native experiment failed; preserve the directory and inspect its records." }
 & $HalPython fleet.py benchmark-verify --output "$NativeResults/r1-bypass-q1"
 
 # On management: select agent mode and wait for ready before this block.
 $AgentResults = "results/agent-audited-$([guid]::NewGuid().ToString())"
-& $HalPython benchmarks/run_matrix.py --client state/alice-agent-audited.json --workloads $HalCases --jobs 100 --repeats 3 --concurrencies 1,2,4 --expect-mode wasm --expect-isolation per-user-container --output $AgentResults
+& $HalPython benchmarks/run_matrix.py --client state/alice-agent-audited.json --workloads $HalCases --jobs 150 --repeats 3 --concurrencies 1,2,4 --cache reuse --fully-warmed --record-startup --expect-mode wasm --expect-isolation per-user-container --output $AgentResults
 if ($LASTEXITCODE -ne 0) { throw "Agent experiment failed; preserve the directory and inspect its records." }
 & $HalPython fleet.py benchmark-verify --output "$AgentResults/r1-reuse-q1"
 ```
 
-Native matrices contain only bypass batches. Agent matrices contain bypass and
-reuse batches; select the agent's `reuse` **measured** batches for the requested
-full-setup comparison. Verify every selected batch, not just the examples above.
+Each matrix records its selected execution profile. Startup and warm-up records
+are retained separately from measured batches.
+Verify every selected measured batch, not just the examples above.
 Never combine the new audited native batches with the older native baseline.
 
 To record a separate startup check, use `fleet.py bench ... --phase startup` and
@@ -289,7 +288,7 @@ grants, SQLite persistence and result validation with an injected broker:
 
 After building locally, `tests/test_native_audit_live.py` exercises real HTTP and
 the real Rust native host using temporary state. It requires permission to bind
-loopback sockets. Existing native cache/limit checks remain in
+loopback sockets. Existing native execution and resource-limit checks remain in
 `tests/test_native_baseline.py`; agent acceptance remains in
 `tests/test_portable_agent.py` and the hardware deployment checks. No benchmark
 performance numbers should be inferred from the offline tests.

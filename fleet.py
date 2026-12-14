@@ -106,9 +106,12 @@ def main():
         if name == 'approve':
             cmd.add_argument('--workloads', required=True, help='Comma-separated approved catalog names, or all')
         if name in ('run', 'bench'):
-            cmd.add_argument('--cache', choices=['bypass', 'reuse'], default='bypass')
-            cmd.add_argument('--expect-mode', choices=['wasm', 'native'], default='wasm')
-            cmd.add_argument('--expect-isolation', choices=['per-user-container', 'in-process'], default='per-user-container')
+            cmd.add_argument('--cache', choices=['bypass', 'reuse'],
+                             help='agent preparation policy; execution-profile defaults apply when omitted')
+            cmd.add_argument('--expect-mode', choices=['wasm', 'native'], default='wasm',
+                             help='wasm: with the orchestration agent; native: without the orchestration agent')
+            cmd.add_argument('--expect-isolation', choices=['per-user-container', 'in-process'],
+                             help='default: per-user-container for agent, in-process for native')
         if name == 'run':
             cmd.add_argument('--workload', required=True)
         if name == 'bench':
@@ -153,6 +156,15 @@ def main():
     tls.add_argument('--output', type=Path, required=True)
     bundle = sub.add_parser('package', help='Package this source repository without secrets, results, or build caches')
     bundle.add_argument('--output', type=Path, required=True)
+    hal_base = sub.add_parser('install-hal', help='Install the native HAL base over SSH from the operator or work orchestrator')
+    hal_base.add_argument('--inventory', type=Path, required=True, help='Only the execution VM is installed')
+    hal_base.add_argument('--ssh-key', type=Path, required=True, help='Administrative SSH key on the machine running this command')
+    hal_base.add_argument('--prefix', default='hal-fleet', help='Remote parent directory, relative to SSH home or absolute')
+    hal_base.add_argument('--install-dependencies', action='store_true')
+    source = hal_base.add_mutually_exclusive_group()
+    source.add_argument('--source-url', help='Download a reviewed fleet.py package archive over HTTPS on this machine')
+    source.add_argument('--source-archive', type=Path, help='Use a previously downloaded fleet.py package archive')
+    hal_base.add_argument('--source-sha256', help='Required approved SHA-256 for a URL/archive; otherwise use this checkout')
     deploy = sub.add_parser('deploy', help='One-time SSH installation of the four HTTPS services')
     deploy.add_argument('--inventory', type=Path, required=True)
     deploy.add_argument('--credentials', type=Path, required=True)
@@ -166,6 +178,13 @@ def main():
     network.add_argument('--ssh-key', type=Path, required=True)
     network.add_argument('--from-role', choices=['files', 'execution', 'management'])
     args = parser.parse_args()
+    if args.command in ('run', 'bench'):
+        if args.expect_mode == 'native' and args.cache not in (None, 'bypass'):
+            parser.error('Selected execution profile does not support this option; omit --cache.')
+        if args.cache is None:
+            args.cache = 'bypass' if args.expect_mode == 'native' else 'reuse'
+        if args.expect_isolation is None:
+            args.expect_isolation = 'in-process' if args.expect_mode == 'native' else 'per-user-container'
     require(os.name != 'nt' or args.command not in ('init', 'serve', 'unit', 'trust-build', 'configure-agent', 'configure-native-audit',
             'configure-modes', 'mode-select', 'mode-status', 'agent-status', 'agent-undeploy', 'agent-deploy'),
             'This command runs on a Linux service VM. From Windows use deploy, onboard, run or bench; see WINDOWS.md.')
@@ -231,6 +250,11 @@ def main():
         atomic_json(args.output, dict(private_key=private_hex(k), public_key=public(k)), exclusive=True)
         output({('operator_public_key' if args.command == 'operator-key' else 'audit_public_key'): public(k),
                 'private_key_file': str(args.output)})
+        return 0
+    if args.command == 'install-hal':
+        from hal_fleet.hal_base import install_hal
+        output(install_hal(ROOT, args.inventory, args.ssh_key, args.install_dependencies,
+                           args.prefix, args.source_url, args.source_archive, args.source_sha256))
         return 0
     if args.command in ('certificates', 'package', 'deploy', 'network-check'):
         from hal_fleet.install import certificates, package, deploy, network_check

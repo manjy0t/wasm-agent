@@ -6,13 +6,15 @@ The fleet has four roles:
 |---|---|
 | Identity | User registration, workload catalog, signed authorization grants and revocation |
 | Files | Immutable workload artifacts and scoped artifact access |
-| Management | User-facing requests, attestation/deployment decisions, dispatch, audit collection and benchmark reservations |
-| Execution | HTTPS execution gateway, native runner and brokers on the workload VM |
+| Work orchestrator (`management`) | User-facing requests, attestation/deployment decisions, dispatch, audit collection and benchmark reservations |
+| Execution | Network interface (HTTP over TLS), native runner and brokers on the workload VM |
 
 Use Linux service machines. Agent execution requires the configured confidential
 platform and Docker/gVisor worker isolation. The other roles need Python; the
 chosen attestation verifier and SNP codec run on management. The operator/client
-can run on Mac, Linux or Windows.
+can run on Mac, Linux or Windows. The identity, file and work-orchestrator machines
+do not require TDX or SNP. See [ARCHITECTURE.md](ARCHITECTURE.md) for the current
+request flow and [CONFIGURATION.md](CONFIGURATION.md) for settings and trust requirements.
 
 ## Prepare an existing inventory
 
@@ -57,6 +59,13 @@ Prepare the reviewed attestation policy and portable deployment profile using
 on management; [TRUSTEE.md](TRUSTEE.md) describes that adapter. Agent deployment
 requires the native base, gVisor runtime and approved environment.
 Example policy measurements are deliberately invalid placeholders.
+
+To install only the execution VM's native HAL base, run `fleet.py install-hal`
+from the operator computer or the work orchestrator's administrative account.
+It can download a reviewed archive over HTTPS with a required SHA-256 pin, or
+use its local checkout. It needs administrative SSH access, without the operator
+signing key or CA private key. See [HAL_BASE.md](HAL_BASE.md) for commands and the
+subsequent service configuration and attestation steps.
 
 For an operator-managed four-VM installation, the generic CLI can copy source,
 build the native base and install service units on the existing inventory:

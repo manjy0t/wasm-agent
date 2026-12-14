@@ -1,17 +1,25 @@
-# One management-owned orchestration agent per VM
+# One work-orchestrator-owned agent per VM
 
 This is the `hal-managed-agent-v2` architecture. It uses the existing repository;
 it does not build from or require the separately supplied original HAL repository.
 Rebuild the runtime and use **`dist/orchestration-agent.wasm`**. The older
 `dist/agent.wasm` remains the agent for the explicit legacy benchmark profile.
 
+The work orchestrator is named `management` in service roles, commands and protocol
+fields. Those names remain unchanged. For a concise component map and current
+job flow, see [ARCHITECTURE.md](ARCHITECTURE.md); for actual defaults, see
+[CONFIGURATION.md](CONFIGURATION.md).
+
 ## Architecture decisions
 
 1. Management and its Wasm agent are trusted. User workloads may be malicious.
 2. Management's administrative provisioning installs the native Wasm runtime,
-   ELASTIC TEE HAL, protected execution gateway and environment on each selected VM.
+   ELASTIC TEE HAL, protected network interface (HTTP) and environment on each selected VM.
    The provisioner can run under management's administrative account; ordinary
    users have no SSH, deployment-signing or agent-selection authority.
+   `fleet.py install-hal` provides this native-base installation from either the
+   operator computer or the work orchestrator, including a hash-pinned HTTPS
+   source download. See [HAL_BASE.md](HAL_BASE.md).
 3. Before sending the agent or its private configuration, management verifies fresh
    platform attestation against its approved measured-boot policy. The quote binds
    the capability manifest, intended agent/configuration hashes, VM identity,
@@ -22,7 +30,7 @@ Rebuild the runtime and use **`dist/orchestration-agent.wasm`**. The older
    loads user workloads in that user's private gVisor sandbox; it never loads the shared agent.
    All of one user's workloads share this sandbox and its resource limits. Each job
    still gets a fresh Wasm Store with mandatory HAL permissions. See [GVISOR.md](GVISOR.md).
-6. The Python execution gateway remains a protected loader and encrypted transport.
+6. The Python network interface (HTTP) remains a protected loader and encrypted transport.
    The Rust runtime supplies native HAL operations and holds the non-exportable
    agent identity key. Management and the agent handle workload authorization.
 7. Users keep their signing private keys. Their public keys and approved grants are
@@ -48,8 +56,8 @@ Rebuild the runtime and use **`dist/orchestration-agent.wasm`**. The older
 sequenceDiagram
     participant U as Alice / Bob
     participant I as Identity service
-    participant M as Trusted management
-    participant E as Execution gateway
+    participant M as Work orchestrator
+    participant E as Network interface (HTTP)
     participant H as Native HAL + shared Wasm agent
     participant B as User broker
     participant W as Private user worker
@@ -74,16 +82,23 @@ sequenceDiagram
     H->>H: Agent verifies user signature and applies mandatory rights
     H->>B: HAL launches the authorized job
     B->>W: Run in this user's worker with pinned policy
-    W->>B: Request approved artifact through private IPC
-    B->>F: Authenticated download
-    F-->>B: Immutable Wasm bytes
-    B-->>W: Verified bytes; worker verifies again
+    alt Prepared component is missing
+        W->>B: Request approved artifact through private IPC
+        B->>F: Scoped credential and artifact hash
+        F-->>B: Immutable Wasm bytes
+        B-->>W: Verified bytes; worker verifies again and compiles
+    else Valid prepared component is present
+        W->>W: Reuse the private compiled component
+    end
     W->>W: Fresh Wasmtime Store; enforce every protected HAL call
     W-->>H: Result via user broker
-    H->>H: Agent and native checks validate and commit result
+    H->>H: Agent completes; HAL commits retained result and signed audit event
     H-->>M: Agent-signed result over encrypted channel
-    M->>M: Verify agent identity and job binding
-    M-->>U: Result and timings
+    M->>H: Collect signed audit chain through completion
+    H-->>M: Audit records and checkpoint
+    M->>M: Verify identity, result binding and audit continuity
+    M-->>U: Result, proof and timings
+    U->>U: Verify receipt and configured output rule
 ```
 
 One shared Wasm Store handles decisions and completion checks. It releases the
@@ -136,7 +151,7 @@ an unused enforcement library or a WIT declaration provides protection.
 
 ## VM ownership and agent identity
 
-The gateway holds an exclusive VM runtime lock and persists `agent-owner.json`
+The network interface holds an exclusive VM runtime lock and persists `agent-owner.json`
 in execution service state. It records a stable VM ID and the management public key.
 The native runner separately locks the active-agent slot for its whole lifetime.
 Deployment races cannot create a second runtime. A stopped process or expired
@@ -164,7 +179,7 @@ No user-device attestation is added.
 
 A quote's signature alone does not prove that the expected HAL software is running.
 Management needs an approved image/boot measurement policy, and that boot chain must
-actually authenticate the runtime, execution gateway and their configuration (for
+actually authenticate the runtime, HTTP network interface and their configuration (for
 example using measured, verified boot with an immutable/appraised runtime image).
 The JSON `runtime_binding` declaration records that operator requirement; it cannot
 create measured boot or prove an arbitrary mutable filesystem trustworthy.

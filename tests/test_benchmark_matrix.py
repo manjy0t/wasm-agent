@@ -37,7 +37,7 @@ class BenchmarkMatrixTest(unittest.TestCase):
     def invoke(self, benchmark, extra=()):
         client = Mock()
         args = ['run_matrix.py', '--client', 'unused.json', '--output', str(self.root / 'matrix'),
-                '--jobs', '4', '--repeats', '1', '--concurrencies', '1,4', *extra]
+                '--jobs', '4', '--repeats', '1', '--concurrencies', '1,4', '--cache', 'both', *extra]
         with patch.object(sys, 'argv', args), patch.object(matrix, 'Client', return_value=client), \
                 patch.object(matrix, 'certificate', return_value={'workloads': [{'name': 'platform'}]}), \
                 patch.object(matrix, 'Experiment', return_value=MagicMock()), \
@@ -49,13 +49,14 @@ class BenchmarkMatrixTest(unittest.TestCase):
         return calls
 
     def test_selected_levels_keep_each_repeat_order_and_both_cache_policies(self):
-        plan = list(matrix.matrix_plan(3, 'wasm', matrix.concurrency_levels('1,2,4')))
+        plan = list(matrix.matrix_plan(3, 'wasm', matrix.concurrency_levels('1,2,4'), cache='both'))
         self.assertEqual(len(plan), 18)
         self.assertEqual([q for r, q, c in plan if r == 2 and c == 'reuse'], [4, 2, 1])
         self.assertEqual([q for r, q, c in plan if r == 3 and c == 'bypass'], [2, 1, 4])
         self.assertEqual({(q, c) for _, q, c in plan},
                          {(q, c) for q in (1, 2, 4) for c in ('bypass', 'reuse')})
-        self.assertEqual(len(list(matrix.matrix_plan(3, 'wasm'))), 18)
+        self.assertEqual(len(list(matrix.matrix_plan(3, 'wasm'))), 9)
+        self.assertEqual({c for _, _, c in matrix.matrix_plan(3, 'wasm')}, {'reuse'})
         self.assertEqual({c for _, _, c in matrix.matrix_plan(1, 'native')}, {'bypass'})
 
     def test_invalid_concurrency_selection_is_rejected(self):
@@ -71,7 +72,7 @@ class BenchmarkMatrixTest(unittest.TestCase):
         self.assertEqual(len(list(matrix.matrix_plan(3, 'wasm', cache='bypass'))), 9)
         self.assertEqual(len(list(matrix.matrix_plan(3, 'wasm', cache='both'))), 18)
 
-    def test_native_cache_selection_cannot_enable_reuse(self):
+    def test_native_profile_rejects_incompatible_options(self):
         for cache in ('reuse', 'both', 'invalid'):
             with self.subTest(cache=cache), self.assertRaises(matrix.Error):
                 list(matrix.matrix_plan(3, 'native', cache=cache))
@@ -86,6 +87,33 @@ class BenchmarkMatrixTest(unittest.TestCase):
         self.assertEqual([(r['concurrency'], r['cache']) for r in rows],
                          [(1, 'bypass'), (1, 'reuse'), (4, 'bypass'), (4, 'reuse')])
         self.assertEqual(calls.call_count, 6)  # Four batches and two separate warm-ups.
+
+    def test_native_records_startup_and_measured_phases_separately(self):
+        def batch(client, cases, jobs, concurrency, cache, folder, *profile, **context):
+            self.assertEqual(cache, 'bypass')
+            self.assertEqual(profile, ('native', 'in-process'))
+            return self.save_batch(folder, [{'status': 'completed'} for _ in range(jobs)])
+        calls = self.invoke(batch, ('--expect-mode', 'native', '--cache', 'bypass', '--record-startup'))
+        self.assertEqual([call.args[5].name for call in calls.call_args_list], ['startup', 'r1-bypass-q1', 'r1-bypass-q4'])
+        self.assertEqual(calls.call_args_list[0].kwargs['phase'], 'startup')
+        measured = json.loads((self.root / 'matrix/matrix.json').read_text())
+        self.assertEqual(len(measured), 2)
+
+    def test_native_cli_rejects_incompatible_options_before_client_or_output(self):
+        from contextlib import redirect_stderr
+        import fleet
+        for cache in ('reuse', 'both'):
+            with patch.object(matrix, 'Client') as client, redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                matrix.main(['--expect-mode', 'native', '--cache', cache, '--client', 'unused',
+                             '--output', str(self.root / 'not-created')])
+            client.assert_not_called()
+        for operation, options in (('run', ['--workload', 'fixture']),
+                                   ('bench', ['--output', str(self.root / 'not-created')])):
+            with patch.object(sys, 'argv', ['fleet.py', operation, '--client', 'unused',
+                                           '--expect-mode', 'native', '--cache', 'reuse', *options]), \
+                    redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                fleet.main()
+        self.assertFalse((self.root / 'not-created').exists())
 
     def test_failed_batch_retains_results_reports_each_error_and_does_not_retry(self):
         def batch(client, cases, jobs, concurrency, cache, folder, *profile, **context):
@@ -245,7 +273,7 @@ class WarmCacheSessionTest(unittest.TestCase):
                         cache_status_counts={status: jobs}, session_refresh_count=0)
 
         args = ['run_matrix.py', '--client', str(self.client.path), '--output', str(self.root / 'matrix'),
-                '--jobs', '4', '--repeats', '1', '--concurrencies', '1,4', '--fully-warmed', *extra]
+                '--jobs', '4', '--repeats', '1', '--concurrencies', '1,4', '--fully-warmed', '--cache', 'both', *extra]
         with patch.object(sys, 'argv', args), patch.object(matrix, 'WarmCacheClient', return_value=self.client), \
                 patch.object(matrix, 'certificate', return_value={'workloads': [{'name': 'platform'}]}), \
                 patch.object(matrix, 'Experiment', return_value=MagicMock()), \

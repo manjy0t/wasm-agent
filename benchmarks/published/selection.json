@@ -1,0 +1,697 @@
+{
+  "schema_version": 1,
+  "workloads": [
+    "matrix-multiply",
+    "integer-sort",
+    "prime-sieve",
+    "dijkstra",
+    "floyd-warshall",
+    "knapsack",
+    "edit-distance",
+    "kmeans",
+    "nbody-integer",
+    "image-convolution",
+    "pagerank",
+    "json-aggregation",
+    "rle-roundtrip",
+    "merkle-tree",
+    "pbkdf2-sha256"
+  ],
+  "matrices": [
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "mixed",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "matrix-multiply",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "integer-sort",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "prime-sieve",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "dijkstra",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "floyd-warshall",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "knapsack",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "edit-distance",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "kmeans",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "nbody-integer",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "image-convolution",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "pagerank",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "json-aggregation",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "rle-roundtrip",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "merkle-tree",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "without-agent",
+      "population": "pbkdf2-sha256",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "mixed",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "matrix-multiply",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "integer-sort",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "prime-sieve",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "dijkstra",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "floyd-warshall",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "knapsack",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "edit-distance",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "kmeans",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "nbody-integer",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "image-convolution",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "pagerank",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "json-aggregation",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "rle-roundtrip",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "merkle-tree",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "intel",
+      "profile": "agent",
+      "population": "pbkdf2-sha256",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "mixed",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "matrix-multiply",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "integer-sort",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "prime-sieve",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "dijkstra",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "floyd-warshall",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "knapsack",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "edit-distance",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "kmeans",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "nbody-integer",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "image-convolution",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "pagerank",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "json-aggregation",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "rle-roundtrip",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "merkle-tree",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "agent",
+      "population": "pbkdf2-sha256",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "mixed",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "matrix-multiply",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "integer-sort",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "prime-sieve",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "dijkstra",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "floyd-warshall",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "knapsack",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "edit-distance",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "kmeans",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "nbody-integer",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "image-convolution",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "pagerank",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "json-aggregation",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "rle-roundtrip",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "merkle-tree",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "aws",
+      "profile": "without-agent",
+      "population": "pbkdf2-sha256",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "mixed",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "matrix-multiply",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "integer-sort",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "prime-sieve",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "dijkstra",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "floyd-warshall",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "knapsack",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "edit-distance",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "kmeans",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "nbody-integer",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "image-convolution",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "pagerank",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "json-aggregation",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "rle-roundtrip",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "merkle-tree",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "agent",
+      "population": "pbkdf2-sha256",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "mixed",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "matrix-multiply",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "integer-sort",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "prime-sieve",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "dijkstra",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "floyd-warshall",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "knapsack",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "edit-distance",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "kmeans",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "nbody-integer",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "image-convolution",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "pagerank",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "json-aggregation",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "rle-roundtrip",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "merkle-tree",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    },
+    {
+      "deployment": "voltage",
+      "profile": "without-agent",
+      "population": "pbkdf2-sha256",
+      "measured_batches": 9,
+      "measured_jobs": 1350
+    }
+  ],
+  "measured_jobs": 129600,
+  "includes_startup_or_warmup": false,
+  "includes_original_five_workloads": false
+}

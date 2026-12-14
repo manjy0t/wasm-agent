@@ -158,17 +158,17 @@ class NativeAuditTest(unittest.TestCase):
         for secret in (self.answer.decode(), self.configs['execution']['native_key'], private_hex(self.native_key)):
             self.assertNotIn(secret, raw)
 
-    def test_native_reuse_rejected_before_execution(self):
+    def test_incompatible_profile_options_rejected_before_execution(self):
         self.client.open_session()
-        with self.assertRaisesRegex(Error, 'cache bypass'):
+        with self.assertRaisesRegex(Error, 'selected execution profile'):
             self.client.job('fixture', 'reuse', 'native', 'in-process')
-        with self.assertRaisesRegex(Error, 'forbids cache reuse'):
+        with self.assertRaisesRegex(Error, 'selected execution profile'):
             benchmark(self.client, ['fixture'], 2, 1, 'reuse', self.root/'reuse', 'native', 'in-process')
         with self.assertRaises(Error):
             self.apps['execution'].handle('POST', '/v1/run', {})
         self.assertEqual(self.executions, 0)
 
-    def test_signed_reuse_is_rejected_by_management_and_execution(self):
+    def test_signed_profile_mismatch_is_rejected_by_management_and_execution(self):
         session = self.client.open_session()
         now, job_id = int(time.time()), str(uuid.uuid4())
         w = self.workload
@@ -181,8 +181,8 @@ class NativeAuditTest(unittest.TestCase):
         body = dict(document=self.client.document, job=job, isolation='in-process')
         result = self.apps['management'].handle('POST', '/v1/run', body)
         self.assertEqual(result['status'], 'unknown')
-        self.assertIn('bypass', result['error'])
-        with self.assertRaisesRegex(Error, 'bypass'):
+        self.assertIn('selected execution profile', result['error'])
+        with self.assertRaisesRegex(Error, 'selected execution profile'):
             self.apps['management'].call_native('run', request=body, challenge=job_id)
         self.assertEqual(self.executions, 0)
 

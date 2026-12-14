@@ -190,7 +190,7 @@ class SystemTest(unittest.TestCase):
         self.assertFalse(first['preparation']['stored'])
         rejected = self.run_case(cache='reuse')
         self.assertEqual(rejected['status'], 'error')
-        self.assertIn('no code cache', rejected['error'])
+        self.assertIn('selected execution profile', rejected['error'])
         self.files.fail = True
         unavailable = self.run_case()
         self.assertEqual(unavailable['status'], 'error', unavailable)
@@ -239,7 +239,7 @@ class SystemTest(unittest.TestCase):
                 self.assertEqual(status['workload_isolations'], {'in-process': 100})
                 self.assertEqual(self.stats()['compiles'], 100 if mode == 'native' else 5)
                 self.assertEqual(self.stats()['executions'], 100)
-                # The native baseline leaves no code cache for the agent.
+                # Check that each profile follows its own preparation path.
                 self.assertEqual(self.stats()['downloads'], 100 if mode == 'native' else 5)
                 wrong = subprocess.run([
                     sys.executable, str(ROOT / 'jobs.py'), '--url', self.api,

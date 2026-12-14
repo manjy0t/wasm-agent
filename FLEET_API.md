@@ -1,106 +1,122 @@
-# What the four services do
+# Service APIs and verified request flow
 
-For the shared-agent architecture and current flow, see [PORTABLE_AGENT.md](PORTABLE_AGENT.md).
-The flow below describes the retained legacy benchmark profile.
+This guide describes the current `hal-managed-agent-v2` profile. The **work
+orchestrator** retains the role/configuration name `management`. The execution
+service is the **network interface (HTTP)**: a Python HTTPS endpoint that forwards
+protected operations to the native runner. The Rust broker is a separate process.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for deployment and job-flow diagrams.
 
-The existing Wasm agent still decides whether its signed job and workload rule permit execution, then calls the restricted launch interface. Native host code creates the container and runs Wasmtime. The new APIs replace manual provisioning around that implementation.
+## Request flow
 
-```mermaid
-sequenceDiagram
-    participant U as Alice's client
-    participant I as Identity VM
-    participant M as Management VM
-    participant E as TDX execution API
-    participant A as Wasm agent and private worker
-    participant F as File VM
-    U->>I: 1. Register public key and proof of possession
-    I-->>U: 2. Signed enrollment document
-    U->>E: 3. Present document and prove key possession
-    E->>I: 4. Check current user status
-    E-->>U: 5. Enrollment accepted
-    U->>M: 6. Signed request for published workload names
-    M->>I: 7. Forward original signed approval request
-    I-->>M: 8. Updated signed document
-    M-->>U: 9. Return the permission document
-    U->>E: 10. Enroll update and obtain current session
-    U->>M: 11. Exact job signed by Alice
-    M->>E: 12. Forward signed job and document
-    E->>I: 13. Check current authorization and revocation
-    E->>A: 14. Dispatch to Alice's broker and agent
-    A->>F: 15. Broker downloads artifact on cache miss or bypass
-    F-->>A: 16. Artifact bytes; worker verifies and compiles
-    A-->>E: 17. Execute fresh instance and validate result
-    E-->>M: 18. Result and execution timings
-    M-->>U: 19. Completed response and management timings
-```
+1. The client registers its public key with proof of possession and receives an
+   identity-signed enrollment. Published workload names describe the catalog;
+   only the signed grant describes that user's approved artifacts and policies.
+2. The work orchestrator checks the current user status, selects an enabled
+   target and establishes an attested agent session. It issues no workload
+   credential until platform verification and agent activation have succeeded.
+3. The file service issues an expiring credential for the approved artifact
+   hashes to the authorized orchestrator. Enrollment through the protected
+   channel gives the agent the user's public key and grant. HAL launches the
+   user's broker; file credentials remain outside its workload sandbox.
+4. The client signs the exact job. The work orchestrator verifies the request,
+   current grant, revision, replay state and expected execution profile, and
+   retains the original signed ticket when forwarding it.
+5. The agent checks the job and policy. Native HAL enforces the bound policy and
+   records acceptance. The broker and worker retain their ticket checks. Missing
+   artifacts are obtained through the broker, which uses scoped file access.
+   The file service checks that credential's expiry and artifact scope; it does
+   not replace the identity service's current-user checks.
+6. The worker executes a fresh Wasm instance under its mandatory rights and
+   limits. The broker checks the response; the agent completes the job and HAL
+   commits the retained result. The work orchestrator verifies the signed proof
+   and audit chain before acknowledging it. The client checks the receipt and
+   configured output rule.
 
-Step 15 uses the native broker's network access. The user container has no network interface for contacting the file service. It requests approved artifact bytes through restricted local IPC. On a valid private code-cache hit, preparation is skipped, but authorization and fresh workload execution still occur.
-
-## API endpoints
+## User and artifact endpoints
 
 | Service | Endpoint | Purpose |
 |---|---|---|
-| Every role | `GET /health` | Service liveness; no attestation claim |
-| Identity | `GET /v1/trust` | Signed issuer/public endpoint information |
-| Identity | `GET /v1/workloads` | Published workload catalog |
-| Identity | `POST /v1/register` | Register a public key with signed proof of possession |
-| Identity | `POST /v1/renew` | Issue a current document to the same user key |
-| Identity | `POST /v1/publish` | Operator publishes exact workloads and rules |
-| Identity | `POST /v1/approve` | Validate the user's forwarded approval request |
-| Identity | `GET /v1/status/<user>` | Signed current user status used by the services |
-| Identity | `POST /v1/revoke` | Operator revokes a user |
-| Files | `POST /v1/upload` | Operator uploads hash-addressed Wasm |
-| Files | `GET /artifacts/<sha256>.wasm` | Download a public immutable artifact |
-| Management | `GET /v1/workloads` | Fetch the published catalog |
-| Management | `POST /v1/approve` | Relay the user's signed approval request |
-| Management | `POST /v1/run` | Submit one signed job and wait for its result |
-| Management | `POST /v1/result` | Owner-authenticated lookup after a lost response |
-| Shared-agent management | `POST /v1/audit` | Signed, user-scoped view of collected audit history |
-| Execution | `POST /v1/enroll` | Enroll a signed document and public key |
-| Execution | `POST /v1/session` | Obtain the current broker epoch and execution mode |
-| Execution | `POST /v1/run` | Independently authorize and execute the signed job |
+| Every role | `GET /health` | Service liveness; no attestation claim. |
+| Identity | `GET /v1/trust` | Signed issuer and public endpoint information. |
+| Identity | `GET /v1/workloads` | Published catalog; not a user authorization decision. |
+| Identity | `POST /v1/register`, `POST /v1/renew` | Proof of key possession and current signed enrollment. |
+| Identity | `POST /v1/publish` | Publisher-approved exact artifacts and rules. |
+| Identity | `POST /v1/approve` | Verify a forwarded user approval request. |
+| Identity | `GET /v1/status/<user>` | Signed current status/revision for service checks. |
+| Identity | `POST /v1/revoke` | Operator-authorized user revocation. |
+| Files | `POST /v1/upload` | Publisher-signed immutable artifact upload. |
+| Files | `POST /v2/access` | Trusted orchestrator requests an expiring, artifact-scoped credential. |
+| Files | `GET /artifacts/<sha256>.wasm` | Protected download using that credential when the managed file profile is configured. |
+| Work orchestrator | `GET /v1/capabilities` | Execution-profile capabilities. |
+| Work orchestrator | `GET /v1/workloads`, `POST /v1/approve` | Catalog and user-signed approval request relay. |
+| Work orchestrator | `POST /v1/session` | User session for an enabled, compatible execution target. |
+| Work orchestrator | `POST /v1/run` | Submit one signed job and await its acknowledged result. |
+| Work orchestrator | `POST /v1/result` | Owner-authenticated lookup after a lost response. |
+| Work orchestrator | `POST /v1/audit` | User-scoped signed records from collected audit history. |
+| Execution | `POST /v1/enroll` | Compatibility enrollment route; preserves identity checks. |
 
-The supplied client constructs signed request envelopes. It uses domain-separated Ed25519 signatures over canonical JSON, including destination, operation, subject, body, nonce and expiry. Execution tickets retain the existing `job_signing.py` protocol and bind user, artifact hash/size, rule hash, cache choice, job ID, nonce, worker audience, isolation and session epoch. Requests cannot ask the system to execute an arbitrary URL or shell command.
+The managed execution protocol uses `/v2/agent/challenge`, `/v2/agent/deploy`,
+`/v2/agent/activate`, `/v2/agent/enroll`, `/v2/agent/status`, `/v2/agent/run` and
+`/v2/agent/audit`. The work orchestrator drives these protected operations. They
+are not an alternative unauthenticated user job-submission API. Earlier execution
+`/v1/session` and `/v1/run` routes belong to other profiles and must not be used to
+bypass the managed agent.
 
-The shared-agent audit endpoint accepts a signed `audit` request containing
-`document`, optional `job_id`, `after` (default 0) and `limit` (default 50, maximum
-100). The identity document must match the request's user and public key. The
-response contains signed records and `next_cursor`; it never returns another
-user's events. See [AUDIT.md](AUDIT.md) for verification and recovery details.
+Signed API envelopes use domain-separated Ed25519 signatures over canonical JSON.
+They bind destination, operation, subject, body, nonce and expiry. Job tickets
+add the exact artifact hash/size, policy digest, job ID, worker audience, isolation
+and broker epoch. Users cannot choose an arbitrary shell command or download URL.
+
+The audit request contains `document`, optional `job_id`, `after` (default 0) and
+`limit` (default 50, maximum 100). A valid response contains signed records and
+`next_cursor`, filtered to the authenticated user and key. See [AUDIT.md](AUDIT.md)
+for the signature, chain and recovery semantics.
 
 ## Keys and trust
 
-| Key or document | Where it belongs | Purpose |
+| Key or document | Holder | Purpose |
 |---|---|---|
-| User private key | User's laptop | Sign enrollment requests and exact jobs |
-| Identity private key | Identity VM | Sign enrollment/authorization documents and status |
-| Operator private key | Operator's laptop | Publish workloads and revoke users |
-| TLS server private key | Its own VM | Authenticate that HTTPS endpoint |
-| CA private key | Operator's laptop | Issue service certificates |
-| Public CA and issuer fingerprint | Clients and services | Bootstrap trusted service/issuer identities |
-| Signed enrollment document | User and services | Public, expiring grant bound to a user key |
-| Broker routing tokens | Execution VM only | Authenticate gateway-to-local-broker calls |
+| User private key | User's client | Sign enrollment requests and exact jobs. |
+| User public key and signed grant | Client and authorized services/agent | Check identity, current revision and approved rights. |
+| Identity private key | Identity service | Sign grants and status. |
+| Publisher/operator private key | Authorized administrative account | Publish artifacts/rules and perform operator actions. |
+| Orchestrator private key | Work orchestrator | Authorize deployment and control operations; certify agent identity. |
+| Agent identity private key | Native runner inside verified execution VM | Sign instance proofs, committed results and audit records. |
+| Scoped file credential | Orchestrator and trusted native execution path | Fetch only the approved artifact hashes before expiry. |
+| TLS private key | Its service | Authenticate that HTTPS endpoint. |
+| CA private key | Certificate administrator | Issue service certificates; never place it in a worker. |
+| Public CA and issuer pin | Client and services | Bootstrap trusted service/issuer identities. |
 
-There is no special TDX hardware token in this workflow. Local broker tokens are random software credentials; they do not prove TDX identity. The issuer key and TLS keys are separate. Signing a document does not encrypt it.
+Local routing credentials are software credentials, not TDX/SNP hardware proofs.
+The agent certificate is issued by the work orchestrator following verification;
+it is not directly signed by Intel or AMD. Signing a document does not encrypt it.
 
-Enrollment documents last three hours. Signed API requests and jobs have short validity windows. The client refreshes documents and obtains current epochs through APIs. Revoked users cannot renew. Execution checks the issuer's current status on each admission; an unavailable issuer causes new execution requests to fail closed. This adds an identity-service round trip and is part of the measured system cost.
+## Admission, evidence and limits
 
-Per-user brokers preserve the existing Rust policies without a global policy reload. A user permission revision replaces that user's broker after its jobs drain. Other users keep their brokers and caches. The gateway limits simultaneous brokers and can evict an idle broker when capacity is needed. Eviction loses that user's volatile cache and changes its session epoch.
+Current enrollment has a three-hour lifetime. The attestation policy selects the
+channel lease within the supported maximum; file credentials and enrollment can
+shorten a user session. Signed job tickets have a separate, shorter validity
+window. The services check current user status; an unavailable authority blocks
+new admissions. A permission revision replaces only the affected user's broker
+after draining its jobs. Already admitted jobs are not retroactively canceled.
 
-## What this protects, and its limits
+VM ownership and the active runtime slot prevent a second orchestrator deploying
+another agent through the supported API. User workers have separate gVisor
+sandboxes and compiled caches; fresh workload Stores enforce their access profiles
+and budgets. Neither a fresh Store nor a TEE quote proves arbitrary result
+correctness after a native worker compromise.
 
-- A copied enrollment document is insufficient without the user's private key. Management cannot change a signed job's user, artifact, cache choice or permissions without invalidating its signature.
-- An enrolled malicious user still receives only published permissions and bounded resources. Their approved code runs inside Wasmtime, in their own container for the agent profile. Cached compiled code is private to that worker; workload linear memory is recreated for each job.
-- The broker, Wasm helper and destination worker retain their own job checks. The execution API performs additional enrollment, current-revision and replay checks before dispatch.
-- The execution gateway, native runtime, Docker and guest kernel remain trusted enforcement code. Containers share the guest kernel. TDX does not isolate one process from a compromised kernel inside the same confidential VM.
-- Management can deny service, delay requests or misreport results and timings if compromised. There is no signed execution receipt or attestation proof here. Client checks catch wrong deterministic answers but are not proof that execution happened.
-- A dishonest identity service can issue grants within the execution service's local ceilings. Its signing key is a trust root and must be protected. Real-person identity checking, key recovery, key rotation and Sybil resistance are not implemented by open key registration.
-- Replay admission is persisted in each service's SQLite database. New jobs are not automatically retried after an uncertain network outcome. Already admitted jobs are not canceled by revocation.
-- The file service publishes code openly; this is not private artifact storage. HTTPS authenticates the server and hash checks bind the bytes to approval. Workload data and code-cache isolation do not depend on a claim that each cache is separately encrypted.
+The managed profile implements hardware verification, signed agent receipts and
+audit collection. `/health` may still report `attestation_verified: false`: it
+does not attest a particular agent session. Use the verified session and result
+proof for that claim. Platform detection alone is insufficient. The audited
+without-agent profile has separate evidence semantics described in
+[NATIVE_AUDIT_BENCHMARKS.md](NATIVE_AUDIT_BENCHMARKS.md).
 
-Registration is bounded to 64 users, and the default execution pool has four active user brokers. The Python API servers bound connections and request sizes, but this remains a controlled benchmark service. Use a restricted source-IP firewall for the experiment. A public production service also needs operational monitoring, stronger abuse controls, certificate/key lifecycle management and a reviewed deployment model.
-
-No device attestation is implemented or verified. `platform: IntelTdx` is local platform detection, and `attestation_verified: false` remains explicit.
+Replay state and audit acknowledgements are durable. A request that times out may
+already have executed; do not automatically retry it. A signed audit trail records
+the trusted system's commitments, not continuous hardware inspection of its
+memory or a general cryptographic proof of correct computation.
 
 ## Agent lifecycle APIs (portable architecture)
 

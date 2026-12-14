@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run repeated 100-job concurrency/cache batches through the four-VM APIs."""
+"""Run repeated workload batches; defaults: 150 jobs, three repeats, q=1,2,4."""
 import argparse
 from collections import Counter
 from contextlib import contextmanager, nullcontext
@@ -83,10 +83,10 @@ def concurrency_levels(value):
 
 def cache_policies(mode, selection=None):
     require(selection in (None, 'both', 'bypass', 'reuse'), 'Invalid cache selection')
-    require(mode != 'native' or selection in (None, 'bypass'), 'Native benchmark requires cache bypass')
+    require(mode != 'native' or selection in (None, 'bypass'), 'Request options do not match the selected execution profile')
     if selection in ('bypass', 'reuse'):
         return (selection,)
-    return ('bypass',) if mode == 'native' else ('bypass', 'reuse')
+    return ('bypass',) if mode == 'native' else (('bypass', 'reuse') if selection == 'both' else ('reuse',))
 
 
 def matrix_plan(repeats, mode, concurrencies=(1, 2, 4), cache=None):
@@ -124,29 +124,39 @@ def require_success(summary, folder, label):
                 f'Results retained in {path}. No jobs retried; remaining batches were not run.')
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--client', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--jobs', type=int, default=100)
+    parser.add_argument('--jobs', type=int, default=150)
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--concurrencies', type=concurrency_levels, default=(1, 2, 4),
                         help='comma-separated subset of 1,2,4 (default: all)')
     parser.add_argument('--workloads', default='all')
     parser.add_argument('--cache', choices=('both', 'bypass', 'reuse'),
-                        help='policies to measure (default: both for agent, bypass for native)')
-    parser.add_argument('--expect-mode', choices=('wasm', 'native'), default='wasm')
-    parser.add_argument('--expect-isolation', choices=('per-user-container', 'in-process'), default='per-user-container')
+                        help='agent preparation policy: reuse by default (bypass/both are diagnostic comparisons)')
+    parser.add_argument('--expect-mode', choices=('wasm', 'native'), default='wasm',
+                        help='wasm: with the orchestration agent; native: without the orchestration agent')
+    parser.add_argument('--expect-isolation', choices=('per-user-container', 'in-process'),
+                        help='default: per-user-container for agent, in-process for native')
+    parser.add_argument('--record-startup', action='store_true',
+                        help='retain one startup job per selected workload outside measured batches')
     parser.add_argument('--fully-warmed', action='store_true',
                         help='agent only: renew before warm-up, preserve its session for measurement, require all hits')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.expect_mode == 'native' and args.cache not in (None, 'bypass'):
+        parser.error('Selected execution profile does not support this option; omit --cache.')
+    if args.expect_isolation is None:
+        args.expect_isolation = 'in-process' if args.expect_mode == 'native' else 'per-user-container'
     require(1 <= args.repeats <= 20 and 1 <= args.jobs <= 100000, 'Invalid repeat/job count')
     require(not args.fully_warmed or (args.expect_mode == 'wasm' and args.expect_isolation == 'per-user-container'),
             '--fully-warmed requires the per-user-container agent profile')
     policies = cache_policies(args.expect_mode, args.cache)
     args.output.mkdir(parents=True, exist_ok=False)
     atomic_json(args.output / 'matrix-protocol.json', dict(
-        fully_warmed=args.fully_warmed, cache_policies=list(policies), matrix_script_sha256=digest(Path(__file__).read_bytes()),
+        fully_warmed=args.fully_warmed, cache_policies=list(policies), record_startup=args.record_startup,
+        jobs_per_batch=args.jobs, repeats=args.repeats, concurrencies=list(args.concurrencies),
+        matrix_script_sha256=digest(Path(__file__).read_bytes()),
         warmup_minimum_validity_seconds=WARMUP_MINIMUM_SECONDS if args.fully_warmed else None,
         measurement_reserve_seconds=SESSION_JOB_RESERVE_SECONDS + MEASUREMENT_BUDGET_SECONDS if args.fully_warmed else None),
         exclusive=True)
@@ -160,6 +170,10 @@ def main():
         require(cases and len(cases) == len(set(cases)) and set(cases) <= set(approved),
                 'Choose unique approved workloads')
         with Experiment(client, cases, args.expect_mode, args.expect_isolation, args.output) as experiment:
+            if args.record_startup:
+                startup = benchmark(client, cases, len(cases), 1, policies[0], args.output / 'startup',
+                                    args.expect_mode, args.expect_isolation, experiment=experiment, phase='startup')
+                require_success(startup, args.output / 'startup', 'Startup')
             for repeat, concurrency, cache in matrix_plan(args.repeats, args.expect_mode, args.concurrencies, args.cache):
                 label = f'r{repeat}-{cache}-q{concurrency}'
                 if cache == 'reuse':

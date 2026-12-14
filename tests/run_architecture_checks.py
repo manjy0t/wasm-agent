@@ -15,9 +15,9 @@ def main():
     args = parser.parse_args()
     cargo, env, _ = rust_environment(args.toolchain, wasm=False, offline=True)
     for script in ('test_build.py', 'test_fleet_tls.py', 'test_trustee.py', 'test_audit.py', 'test_native_audit.py',
-                   'test_benchmark_guard.py', 'test_benchmark_matrix.py', 'test_benchmark_sessions.py', 'test_mode_selection.py', 'test_native_audit_live.py',
+                   'test_benchmark_guard.py', 'test_benchmark_matrix.py', 'test_benchmark_campaign.py', 'test_benchmark_sessions.py', 'test_mode_selection.py', 'test_native_audit_live.py',
                    'test_gvisor.py', 'test_access_profiles.py', 'test_portable_agent.py', 'test_agent_lifecycle.py', 'test_fleet.py', 'test_fleet_client_portability.py',
-                   'test_fleet_install.py', 'test_fleet_worker_image.py'):
+                   'test_fleet_install.py', 'test_hal_base.py', 'test_fleet_worker_image.py'):
         print('\nChecking ' + script, flush=True)
         subprocess.run([sys.executable, '-B', str(ROOT/'tests'/script)], cwd=ROOT, check=True)
     target = os.environ.get('HAL_TEST_TARGET_DIR', str(ROOT/'target'))

@@ -192,10 +192,11 @@ def install_service(ssh, role, unit, service_name=None):
                          'Fix the reported error and rerun deploy with the same keys and configuration.') from exc
 
 
-def remote_command(info, ssh_key, role, command, data=None, capture=False):
+def remote_command(info, ssh_key, role, command, data=None, capture=False, strict=False):
     vm = info['vms'][role]
     args = ['ssh', '-i', str(Path(ssh_key).expanduser().resolve()),
-            '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=10',
+            '-o', 'StrictHostKeyChecking=' + ('yes' if strict else 'accept-new'), '-o', 'ConnectTimeout=10',
+            *(['-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes'] if strict else []),
             vm['ssh_user'] + '@' + vm['ip'], command]
     try:
         result = subprocess.run(args, input=data, stdout=subprocess.PIPE if capture else None, check=True)
@@ -207,6 +208,39 @@ def remote_command(info, ssh_key, role, command, data=None, capture=False):
                          '), exit status ' + str(exc.returncode) + '. See the remote error above. '
                          'Deployment stopped; keep your existing keys and configuration.') from exc
     return result.stdout.decode('utf-8') if capture else None
+
+
+def python_setup_commands(role, install_dependencies):
+    """Commands shared by the four-service installer and HAL-only bootstrap."""
+    commands = []
+    if install_dependencies:
+        packages = 'python3-venv python3-pip ca-certificates'
+        if role == 'execution':
+            packages += ' build-essential pkg-config cmake libssl-dev libtss2-dev docker.io curl'
+        commands += ['sudo apt-get update', 'sudo apt-get install -y ' + packages]
+    commands.append('python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-signing.txt')
+    return commands
+
+
+def execution_base_commands(install_dependencies):
+    """Build and check the native base; caller handles service lifecycle separately."""
+    commands = []
+    if install_dependencies:
+        commands += [
+            '(test -x "$HOME/.cargo/bin/rustup" || '
+            '(curl --proto \'=https\' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal '
+            '--default-toolchain ' + RUST_TOOLCHAIN + '))',
+            'sudo systemctl enable --now docker',
+        ]
+    commands += [
+        'sudo .venv/bin/python -m hal_fleet.gvisor setup'
+        + (' --install-dependencies' if install_dependencies else ''),
+        'PATH="$HOME/.cargo/bin:$PATH" .venv/bin/python build.py --install-target',
+        'sudo .venv/bin/python -B hal_fleet/worker_image.py',
+        # Check actual private IPC and signed jobs, not just image --help.
+        'sudo .venv/bin/python -B tests/test_docker_workers.py --image hal-user-worker:local --signed-jobs',
+    ]
+    return commands
 
 
 def identity_network_check(ssh, role, identity_url, ca_pem):
@@ -275,13 +309,8 @@ def deploy(root, inventory_path, credentials, ssh_key, operator_path, install_de
                         502, 'network_check_failed')
             ssh(role, source_unpack_command(prefix), bundle.read_bytes())
             base = prefix + '/hal-on-demand'
-            if install_dependencies:
-                ssh(role, 'sudo apt-get update')
-                packages = 'python3-venv python3-pip ca-certificates'
-                if role == 'execution':
-                    packages += ' build-essential pkg-config cmake libssl-dev libtss2-dev docker.io curl'
-                ssh(role, 'sudo apt-get install -y ' + packages)
-            ssh(role, 'cd ' + base + ' && python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-signing.txt')
+            for command in python_setup_commands(role, install_dependencies):
+                ssh(role, 'cd ' + base + ' && ' + command)
             memory = io.BytesIO()
             with tarfile.open(fileobj=memory, mode='w:gz') as archive:
                 for name in ('ca.pem', role + '.key', role + '.crt'):
@@ -294,21 +323,8 @@ def deploy(root, inventory_path, credentials, ssh_key, operator_path, install_de
                 # Stop this deployment only; leave older experiments alone.
                 ssh(role, 'if sudo systemctl cat hal-fleet-execution.service >/dev/null 2>&1; '
                     'then sudo systemctl stop hal-fleet-execution.service; fi')
-                # Reuse an existing rustup installation; install it only if explicitly requested.
-                if install_dependencies:
-                    ssh(role, "test -x \"$HOME/.cargo/bin/rustup\" || "
-                        "(curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal "
-                        "--default-toolchain " + RUST_TOOLCHAIN + ")")
-                    ssh(role, 'sudo systemctl enable --now docker')
-                ssh(role, 'cd ' + base + ' && sudo .venv/bin/python -m hal_fleet.gvisor setup'
-                    + (' --install-dependencies' if install_dependencies else ''))
-                ssh(role, 'cd ' + base + ' && PATH="$HOME/.cargo/bin:$PATH" .venv/bin/python build.py --install-target')
-                ssh(role, 'cd ' + base + ' && sudo .venv/bin/python -B hal_fleet/worker_image.py')
-                # --help verifies image loading, but not config mounts or private
-                # IPC. Exercise real signed jobs under the service's 0077 umask
-                # before activating the execution API. Tests own all their state.
-                ssh(role, 'cd ' + base + ' && sudo .venv/bin/python -B tests/test_docker_workers.py '
-                    '--image hal-user-worker:local --signed-jobs')
+                for command in execution_base_commands(install_dependencies):
+                    ssh(role, 'cd ' + base + ' && ' + command)
             command = [*(['sudo'] if role == 'execution' else []), '.venv/bin/python', 'fleet.py', 'init',
                 '--role', role, '--listen', '0.0.0.0:443', '--identity-url', endpoints['identity'],
                 '--ca-file', 'tls/ca.pem', '--tls-cert', 'tls/' + role + '.crt', '--tls-key', 'tls/' + role + '.key']

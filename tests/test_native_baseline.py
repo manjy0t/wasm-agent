@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Optimized no-agent execution keeps its limits and never caches workloads."""
+"""Direct-execution profile and resource-limit regression checks."""
 from concurrent.futures import ThreadPoolExecutor
 import threading
 import unittest
@@ -28,8 +28,7 @@ class NativeBaselineTest(unittest.TestCase):
         interrupted = self.root / 'cache/staging/job-existing.wasm'
         interrupted.write_bytes(b'leave earlier staging untouched')
         before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in (old, interrupted)}
-        # A tiny cache budget would evict the old artifact if native mode
-        # accidentally opened the legacy code cache during startup.
+        # Startup must leave artifacts belonging to the other profile untouched.
         self.start_agent('--mode', 'native', '--transport', 'http', '--disk-cache-bytes', '1')
         rows = [self.run_case('platform') for _ in range(3)]
         self.assertTrue(all(row['status'] == 'ok' for row in rows), rows)
@@ -50,7 +49,7 @@ class NativeBaselineTest(unittest.TestCase):
             self.assertEqual((path.read_bytes(), path.stat().st_mtime_ns), snapshot)
         rejected = self.run_case('platform', cache='reuse')
         self.assertEqual(rejected['status'], 'error')
-        self.assertIn('--cache bypass', rejected['error'])
+        self.assertIn('selected execution profile', rejected['error'])
         self.assertEqual(self.stats()['downloads'], 3)
         self.files.fail = True
         self.assertEqual(self.run_case('platform')['status'], 'error')

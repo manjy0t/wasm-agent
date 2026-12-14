@@ -204,22 +204,25 @@ def seal_batch(output, metadata):
     atomic_json(Path(output) / 'integrity.json', dict(schema=SCHEMA, **metadata, files=files), exclusive=True)
 
 
-def verify_batch(output):
-    """Validate saved evidence before it is used in a comparison. No data is modified."""
+def verify_batch(output, *, expected_phase='measured'):
+    """Validate one explicit phase; startup/warmup are never measured by default."""
+    require(expected_phase in ('startup', 'warmup', 'measured'), 'Invalid benchmark phase')
     output = Path(output)
     seal = parse((output / 'integrity.json').read_text())
     require(seal.get('schema') == SCHEMA and set(seal.get('files', {})) == {'config.json', 'jobs.jsonl', 'summary.json'}, 'Invalid batch seal')
     for name, expected in seal['files'].items():
         require(digest((output / name).read_bytes()) == expected, 'Benchmark file changed: ' + name, 409, 'benchmark_contamination')
     config, summary = [parse((output / name).read_text()) for name in ('config.json', 'summary.json')]
-    require(seal.get('phase') == 'measured', 'Startup/warmup records are not measured benchmark batches')
+    require(seal.get('phase') == expected_phase,
+            'Startup/warmup records are not measured benchmark batches' if expected_phase == 'measured'
+            else 'Expected a ' + expected_phase + ' batch')
     require(digest(canonical(config.get('fingerprint')).encode()) == seal.get('profile_sha256'), 'Benchmark fingerprint mismatch')
     rows = [parse(line) for line in (output / 'jobs.jsonl').read_text().splitlines()]
     for value in [config, summary, *rows]:
         require(all(value.get(k) == seal[k] for k in ('experiment_id', 'batch_id', 'phase', 'profile_sha256')),
                 'Mixed experiment/batch records', 409, 'benchmark_contamination')
     ids = [r['job_id'] for r in rows if r.get('job_id')]
-    require(len(ids) == len(set(ids)) and len(rows) == summary['requested'] - summary['not_submitted'], 'Duplicate or missing benchmark jobs')
+    require(len(ids) == len(set(ids)) == len(rows) and len(rows) == summary['requested'] - summary['not_submitted'], 'Duplicate or missing benchmark jobs')
     require(len({r['trial_index'] for r in rows}) == len(rows)
             and {r['trial_index'] for r in rows} == set(range(len(rows))), 'Invalid trial indices')
     require(summary['completed'] == sum(r['status'] == 'completed' for r in rows), 'Benchmark count mismatch')
@@ -236,4 +239,4 @@ def verify_batch(output):
             summary['completed'] * 1000 / summary['batch_wall_ms']) < 1e-9, 'Invalid throughput denominator')
     require(summary.get('contamination_detected') is False and summary.get('valid_for_comparison') is True,
             'Batch is failed, incomplete or contaminated; keep it as failure evidence', 409)
-    return dict(**seal, verified=True, completed=summary['completed'])
+    return dict(**seal, verified=True, completed=summary['completed'], eligible_for_measurement=expected_phase == 'measured')

@@ -5,7 +5,8 @@ Attestation Service (AS). Infrastructure installation is managed by the operator
 The pinned image metadata is recorded in
 [`examples/trustee/prebuilt-image.json`](examples/trustee/prebuilt-image.json).
 
-Management now accepts `verifier: "trustee"` for **Intel TDX and AMD SEV-SNP**.
+The work orchestrator (`management` in configuration) accepts `verifier: "trustee"`
+for **Intel TDX and AMD SEV-SNP**.
 This is an additional backend; existing deployments keep their selected verifier
 until the administrator changes their policy. No downgrade or fallback occurs
 when Trustee is unavailable or rejects evidence.
@@ -17,7 +18,7 @@ from older Trustee examples. Review the adapter before upgrading that service.
 ```mermaid
 flowchart LR
     VM[Execution VM: native HAL collects fresh TDX or SNP evidence]
-    M[Management: check HAL capabilities and encrypted-channel binding]
+    M[Work orchestrator: check HAL capabilities and encrypted-channel binding]
     AS[Private Trustee Attestation Service: vendor verification and HAL policy]
     A[One shared Wasm agent in the verified VM]
     VM -->|Signed hardware evidence| M
@@ -166,7 +167,7 @@ pinned path. The client-facing `onboard`, `run` and `bench` commands are unchang
 |---|---|
 | Native host | A build for the target CPU/OS, compatible Wasmtime, HAL WIT version and required host functions. Wasm agent bytes can stay identical. |
 | Evidence collection | A working Linux TSM report interface returning raw TDX/SNP evidence. Provider-specific vTPM/paravisor formats require separate collectors and policies. |
-| Boot trust | Approved measurements and a measured/verified boot chain that authenticates HAL, gateway, launcher and configuration. A JSON declaration cannot make a mutable install measured. |
+| Boot trust | Approved measurements and a measured/verified boot chain that authenticates HAL, HTTP network interface, launcher and configuration. A JSON declaration cannot make a mutable install measured. |
 | Isolation | The approved gVisor profile, private IPC/mounts, no worker network, resource limits and per-user cache boundaries. No fallback to ordinary Docker. |
 | Verification | Trustee vendor backend, usable endorsements/collateral and a separately approved policy for each platform/image release. |
 

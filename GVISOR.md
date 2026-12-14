@@ -6,7 +6,7 @@ runtime. The native baseline remains in process.
 
 ```mermaid
 flowchart LR
-  M[Trusted management] --> A[One trusted Wasm agent per VM]
+  M[Trusted work orchestrator] --> A[One trusted Wasm agent per VM]
   A --> H[Native HAL launcher]
   H --> BA[Alice's native broker]
   H --> BB[Bob's native broker]
@@ -16,10 +16,17 @@ flowchart LR
   F --> BB
 ```
 
-All of this execution machinery runs inside the enclosing TEE VM. The agent,
-HAL launcher and brokers remain outside the workload sandboxes. Their trusted
+The agent, native HAL launcher, brokers and workers run inside the enclosing TEE
+VM. The work orchestrator and file service can run on separate ordinary VMs.
+The agent, HAL launcher and brokers remain outside the workload sandboxes. Their trusted
 code verifies jobs and supplies only authorized artifacts over private Unix
 sockets. Agent identity keys and file-server credentials stay outside the workers.
+
+gVisor's **Sentry** implements the sandbox's system-call environment in user space.
+It reduces the worker's direct exposure to the host Linux kernel; it does more
+than filter a list of system calls. Wasm/HAL policy checks still decide which
+operations a particular function may request. Sentry and workload policies act
+at different boundaries. See [ARCHITECTURE.md](ARCHITECTURE.md) for the full flow.
 
 Alice's functions share Alice's sandbox and its CPU, memory and process limits.
 Bob gets a different sandbox. A fresh Wasm Store and the job's HAL access policy

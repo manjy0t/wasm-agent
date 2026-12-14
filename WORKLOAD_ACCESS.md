@@ -1,6 +1,7 @@
 # Agent decisions and workload access
 
-Management and the orchestration agent are trusted. Workloads are untrusted.
+The work orchestrator and the orchestration agent are trusted. Workloads are untrusted.
+The implementation calls the work-orchestrator role `management`.
 There is one agent per VM, one broker per active user, and a fresh Wasmtime Store
 for each workload invocation. Workloads do not share the agent's Store, keys or
 orchestration imports.
@@ -12,7 +13,7 @@ own OS process, which still needs container/OS controls and scoped credentials.
 
 ```mermaid
 flowchart TD
-    M[Trusted management: approved workload rule] --> A[One trusted Wasm agent]
+    M[Work orchestrator: approved workload rule] --> A[One trusted Wasm agent]
     U[User: signed job] --> A
     A --> V[Check user, artifact, full policy digest and session]
     V --> P[HAL: apply the exact approved rule before launch]

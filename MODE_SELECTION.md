@@ -29,7 +29,6 @@ native management audit key is not allowed to change the VM's mode.
 | Routing | Sends the job through the existing execution gateway and authenticated agent channel | Sends an authenticated request to the native execution gateway |
 | Starting brokers | The Wasm agent requests native broker creation through the extended HAL | The native execution service starts the user's broker directly |
 | Running workloads | Fresh workload instance in the user's worker container | Fresh Wasm workload instance inside the user's native broker |
-| Code reuse | Existing agent `bypass` and `reuse` policies | Only `bypass`; native reuse is rejected |
 | Completion | Verifies and persists the collected signed audit record before acknowledging success | Verifies and persists the collected signed native audit record before acknowledging success |
 | Attestation claim | Existing session and deployment verification | `false`; an audit certificate is not a hardware attestation |
 

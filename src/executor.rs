@@ -127,7 +127,7 @@ impl State {
 }
 
 struct Namespace {
-    // Public native execution has no disk cache object, even at startup.
+    // Keep storage initialization separate for the direct-execution profile.
     disk: Option<Arc<Mutex<cache::Cache>>>,
     state: Mutex<State>,
     entries: usize,
@@ -401,7 +401,7 @@ impl Shared {
     fn check_cache_policy(&self, job: &Job) -> Result<()> {
         ensure!(
             self.args.mode != crate::Mode::Native || !job.reuse,
-            "no-agent mode has no code cache; submit with --cache bypass"
+            "request options do not match the selected execution profile"
         );
         if let Some(rule) = self.agent_rule(job)? {
             ensure!(!job.reuse || rule.cache, "cache use denied by agent policy");

@@ -266,7 +266,7 @@ class ModeTest(unittest.TestCase):
         config = read_private(folder/'config.json')
         self.assertEqual(config['fingerprint']['mode_selection']['generation'], selected['generation'])
         self.assertTrue(verify_batch(folder)['verified'])
-        with self.assertRaisesRegex(Error, 'forbids cache reuse'):
+        with self.assertRaisesRegex(Error, 'selected execution profile'):
             benchmark(self.client, ['fixture'], 2, 1, 'reuse', self.root/'bad-cache', 'native', 'in-process')
 
     def test_changed_mode_generation_is_rejected_even_if_other_profile_fields_match(self):

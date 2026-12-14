@@ -49,11 +49,13 @@ For a focused check without building native artifacts:
 .venv/bin/python -B tests/test_benchmark_guard.py
 
 .venv/bin/python -B tests/test_benchmark_matrix.py
+
+.venv/bin/python -B tests/test_benchmark_campaign.py
 ```
 
 Other useful suites include `tests/test_system.py`, `tests/test_tenants.py`,
-`tests/test_authorization.py`, `tests/test_native_baseline.py` and
-`tests/test_compare_cache.py`. The first four require built artifacts.
+`tests/test_authorization.py` and `tests/test_native_baseline.py`.
+These integration suites require built artifacts.
 
 ## Linux worker acceptance
 

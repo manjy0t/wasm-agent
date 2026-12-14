@@ -1,0 +1,40 @@
+{
+  "published_utc": "2026-12-14",
+  "report_snapshot": "2026-12-06",
+  "kind": "selected-historical-aggregate-export",
+  "source_reports": [
+    {
+      "deployment_profile": "aws",
+      "source_name": "benchmark-analysis.json",
+      "sha256": "a5a9729ce94d454bc012f705fa64657931883fd7bb4651bd1ddf9273e467b258"
+    },
+    {
+      "deployment_profile": "intel",
+      "source_name": "intel-benchmark-analysis.json",
+      "sha256": "449140e4f49cc3e930a92092f9c03a12872208a5a29a19e5a5fa705c54014283"
+    },
+    {
+      "deployment_profile": "voltage_agent",
+      "source_name": "agent-results-review.json",
+      "sha256": "13c56fe2751d96473be1eca7f5359837bf6efc4a15794e3d8ae793feb9b449f3"
+    },
+    {
+      "deployment_profile": "voltage_native",
+      "source_name": "native-results-final-review.json",
+      "sha256": "e6319b0a632b1508cb2a77e3de34f410c71220d839307e373b9b43353b86606a"
+    }
+  ],
+  "aggregate_sources": [
+    {
+      "source_name": "performance-analysis.json",
+      "sha256": "24a8165bcff37987e93f6730640a827b64b07e60f6369d07bd19780ebbc90282"
+    },
+    {
+      "source_name": "historical-preparation.json",
+      "sha256": "5470c1fa3b0b41616ee5dc4a49eb6429f34cf5c2aaa58a29d02e398b455505cc"
+    }
+  ],
+  "raw_job_records_included": false,
+  "current_checkout_benchmarked": false,
+  "note": "Checksums identify the retained source reports. This aggregate export is not an independently verifiable attestation receipt."
+}

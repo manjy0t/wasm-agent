@@ -241,7 +241,7 @@ class FleetTest(unittest.TestCase):
         with self.assertRaises(Error):
             self.api('files', '/artifacts/../../identity/key.json')
 
-    def test_native_baseline_works_with_same_api_but_refuses_code_cache(self):
+    def test_native_baseline_works_with_same_api_and_enforces_its_profile(self):
         self.apps['execution'].config['mode'] = 'native'
         self.ready()
         row = self.alice.job('hash-fixture', 'bypass', 'native', 'in-process')
@@ -340,19 +340,16 @@ class FleetTest(unittest.TestCase):
         self.assertEqual(bob_epoch, bob.session['epoch'])
         self.assertEqual(bob.job('hash-fixture', 'reuse', 'wasm', 'in-process')['response']['agent']['cache_status'], 'hit')
 
-    def test_matrix_command_runs_every_cache_concurrency_pair_and_saves_results(self):
+    def test_matrix_refuses_legacy_services_without_exclusive_benchmark_admission(self):
         self.ready()
         folder = self.root/'matrix'
         result = subprocess.run([sys.executable, '-B', str(ROOT/'benchmarks/run_matrix.py'),
             '--client', str(self.alice.path), '--output', str(folder), '--jobs', '2', '--repeats', '1',
             '--expect-isolation', 'in-process'], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        rows = parse((folder/'matrix.json').read_text())
-        self.assertEqual({(r['concurrency'], r['cache']) for r in rows},
-                         {(q, p) for q in (1, 2, 4, 8) for p in ('bypass', 'reuse')})
-        self.assertTrue(all(r['completed'] == 2 and r['failed_or_unknown'] == 0 for r in rows), rows)
-        for row in rows:
-            self.assertEqual(len((folder/row['label']/'jobs.jsonl').read_text().splitlines()), 2)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('exclusive admission is required', result.stderr)
+        self.assertEqual(parse((folder/'experiment.json').read_text())['state'], 'failed')
+        self.assertFalse(list(folder.rglob('jobs.jsonl')), 'Legacy fixture must not submit measured jobs')
 
     def test_identity_outage_blocks_execution_and_recovers(self):
         self.ready()

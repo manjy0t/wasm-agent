@@ -194,7 +194,7 @@ class Execution(TrustChecks):
         require(enrolled and enrolled['public_key'] == doc['public_key'] and enrolled['revision'] == doc['revision'],
                 'Enroll the current document before submitting a job', 403)
         if self.config['mode'] == 'native':
-            require(body['job']['cache'] == 'bypass', 'Native mode has no code cache; use bypass', 400)
+            require(body['job']['cache'] == 'bypass', 'Request options do not match the selected execution profile', 400)
         require(self.permits.acquire(timeout=5), 'Execution queue full', 429)
         broker = None
         acquired = False

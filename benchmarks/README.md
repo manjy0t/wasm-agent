@@ -1,5 +1,11 @@
 # Workloads and benchmarks
 
+Selected historical results for all three deployments are in
+[published/README.md](published/README.md), with all 15 compute functions,
+mixed and individual matrices, concurrency 1/2/4, and retained preparation records.
+Use [CONFIGURATION.md](../CONFIGURATION.md) to distinguish current defaults
+from the settings used for those experiments.
+
 The managed agent and audited native profiles both persist signed execution
 events and collect them at management. Their remaining architectural costs
 differ; a comparison measures the full setups, not the cost of Wasm alone.
@@ -64,6 +70,85 @@ Create a separate client file for each profile from the existing enrolled key:
 These files preserve the user identity and pin the expected execution architecture.
 They refuse to overwrite existing output files. Use a new output path if needed.
 
+## Parameters and job counts
+
+The symbols describe configurable parameters. Their values below are the settings
+used for the 15-function comparison, not definitions that require those values in
+every future experiment.
+
+| Parameter or term | Meaning | Setting in this comparison |
+|---|---|---|
+| `q` | Maximum number of outstanding job requests | 1, 2 and 4, tested separately |
+| `N` | Number of measured jobs in one batch | 150 |
+| `r` | Number of repetitions at each concurrency setting | 3 |
+| Batch | One group of `N` measured jobs at one fixed `q` | 150 jobs |
+| Matrix | All selected concurrency settings, each repeated `r` times | 150 × 3 repetitions × 3 concurrency settings = 1,350 jobs |
+| Mixed compute matrix | Each batch cycles through all 15 compute functions | 10 jobs per function per batch; 90 per function across the matrix |
+| Individual-function matrix | Each batch runs only one named function | 150 jobs of that function per batch; 1,350 across its matrix |
+| Per profile, per deployment | One mixed matrix plus 15 separate individual-function matrices | 16 × 1,350 = 21,600 measured jobs |
+| Per deployment, both profiles | Agent and native in one evaluated environment | 2 × 21,600 = 43,200 measured jobs |
+| Across three deployments | Both profiles in each of three evaluated environments | 3 × 43,200 = 129,600 selected measured jobs |
+
+For example, one matrix has 450 measured jobs at `q=1`, another 450 at `q=2`,
+and another 450 at `q=4`. The mixed and individual matrices are separate runs:
+one measures a mixture of functions; the other measures a particular function.
+An execution profile means agent or native (without the Wasm orchestration agent). A deployment means the
+evaluated environment, such as Google Cloud Intel TDX, AWS AMD SEV-SNP or
+VoltageGPU AMD SEV-SNP; the two profiles can use separate VMs in that environment.
+
+These totals exclude startup, warm-up, failed and superseded attempts. They cover
+the 15 compute functions, not the five small HAL-call fixtures. Changing `N`, `r`,
+the concurrency list or selected functions changes the totals.
+
+## Complete campaign: mixed plus individual functions
+
+`run_all.py` is the provider-independent entry point. It runs one mixed matrix
+followed by one matrix for each of the 15 compute functions. Select the agent or
+native profile; the script applies that profile's benchmark settings.
+Its defaults are 150 measured jobs per batch, three repetitions, and `q=1,2,4`.
+
+First print the commands and counts without submitting jobs:
+
+```sh
+.venv/bin/python benchmarks/run_all.py agent \
+  --client state/alice-agent.json --output results/agent-compute15 --plan
+```
+
+Then run the required profile against its already configured services:
+
+```sh
+.venv/bin/python benchmarks/run_all.py agent \
+  --client state/alice-agent.json \
+  --output "results/agent-compute15-$(date -u +%Y%m%dT%H%M%SZ)"
+
+.venv/bin/python benchmarks/run_all.py native \
+  --client state/alice-native.json \
+  --output "results/native-compute15-$(date -u +%Y%m%dT%H%M%SZ)"
+```
+
+Use separate client/deployment configurations when running the two profiles in
+parallel. The script does not switch services or change grants, resource limits,
+cache TTLs or attestation lifetimes. Those approved settings must be suitable
+for the planned batch duration. `--workloads` accepts an explicit list of approved
+catalog names if your deployment uses versioned names or a different suite.
+For example, the original five fixtures can still be measured separately once
+published; use their actual catalog names, including the correct platform name.
+
+Each campaign uses a new directory. Its `mixed/` and `functions/NAME/` directories
+contain separate matrices. Each matrix retains `startup/` with one job per
+selected function. Agent matrices also retain a separate warm-up for every
+measured batch and require all measured jobs to be cache hits, with no session
+renewal during measurement. Native startup jobs are also recorded separately
+from measured requests.
+The startup label identifies a separate preparation sample; it does not promise
+a cold VM or empty caches, since services may already be running.
+
+The campaign verifies phases, job counts, cache outcomes, unique job IDs and
+consistent deployment/build/policy evidence. It stops on a failed command or
+verification, retaining `campaign.json` and all evidence. It never automatically
+retries a job or resumes an existing output directory. To run only a missing
+matrix, use the commands below with a new output directory.
+
 ## Agent reuse matrix
 
 With agent services active and `state/alice-agent.json` enrolled:
@@ -72,7 +157,8 @@ With agent services active and `state/alice-agent.json` enrolled:
 .venv/bin/python benchmarks/run_matrix.py \
   --client state/alice-agent.json --workloads all \
   --jobs 150 --repeats 3 --concurrencies 1,2,4 \
-  --cache reuse --expect-mode wasm --expect-isolation per-user-container \
+  --cache reuse --fully-warmed --record-startup \
+  --expect-mode wasm --expect-isolation per-user-container \
   --output "results/agent-reuse-$(date -u +%Y%m%dT%H%M%SZ)"
 ```
 
@@ -83,8 +169,7 @@ across the matrix. `all` means all workloads in that client's approved grant;
 use an explicit comma-separated list when comparing a fixed suite.
 
 Each reuse batch has a separate warm-up with one job per selected workload.
-Normal reuse includes later misses or session renewal if they occur. Add
-`--fully-warmed` only when you want a separate all-hit protocol: it preserves the
+The command above uses the all-hit protocol: `--fully-warmed` preserves the
 warmed session and requires every measured job to hit, with no session renewal.
 It does not extend the workload's cache TTL. Preserve an attempt that fails
 this requirement rather than removing its slow jobs.
@@ -97,20 +182,20 @@ After separately configuring and activating audited native services:
 .venv/bin/python benchmarks/run_matrix.py \
   --client state/alice-native.json --workloads all \
   --jobs 150 --repeats 3 --concurrencies 1,2,4 \
-  --cache bypass --expect-mode native --expect-isolation in-process \
+  --record-startup --expect-mode native --expect-isolation in-process \
   --output "results/native-$(date -u +%Y%m%dT%H%M%SZ)"
 ```
 
-Native reuse is forbidden. Native mode still executes Wasm workloads; it omits
-the Wasm orchestration agent and worker containers. The matrix has nine measured
-batches and does not add reuse warm-ups.
+Native means execution without the Wasm orchestration agent. It still runs Wasm
+workloads, directly in the user's broker. The matrix has nine measured batches
+and a separate startup batch.
 
 To measure one function, replace `--workloads all` with its approved name, such
 as `--workloads matrix-multiply`. That function then runs 1,350 measured jobs.
 Use a separate output directory for each single-function or mixed-suite attempt.
 The runner refuses to reuse an existing matrix directory.
 
-## Startup and cache comparison
+## Startup and diagnostic comparisons
 
 To record startup separately, run `fleet.py bench` with `--phase startup` and
 one job per selected workload before the matrix. For one agent workload:
@@ -128,6 +213,8 @@ produces 18 measured batches for three repeats and three concurrency levels.
 The runner changes batch order across repeats. This compares code reuse inside
 the same agent architecture. An agent/native comparison measures different
 full setups; auditing in both does not equalize isolation or resource limits.
+These optional diagnostic batches are separate from the standard campaign's
+agent/native comparison and its 21,600-jobs-per-profile total.
 
 ## Evidence and timing
 
@@ -149,7 +236,7 @@ Verify a completed batch before using it:
   --output results/YOUR_RUN/r1-reuse-q1
 ```
 
-Use `r1-bypass-q1` for native. Verify all selected batches, inspect the experiment's
+Use each batch's directory recorded in `experiment.json`. Verify all selected batches, inspect the experiment's
 completion/reservation-release state and report failed attempts as well.
 
 - **Host time:** preparation, function execution and other work in the host request.
@@ -176,5 +263,11 @@ Use the median of repeated batch throughputs when reporting a typical rate;
 retain the spread. Do not average per-batch percentiles and label the result as a
 pooled percentile. Use individual job records for pooled latency statistics.
 A batch's elapsed time divided by its job count is not per-request latency when
-requests overlap. `compare_cache.py --help` describes the additional per-workload
-comparison tool.
+requests overlap. Keep mixed-suite and individual-function results separate:
+they measure different workload populations.
+
+The older `compare_cache.py`, `tests/measure_bypass.py`, `tests/validate_agent.py`
+and `tests/validate_tenants.py` wrappers have been removed from this public copy.
+Use `run_matrix.py` or `run_all.py` for deployed benchmarks, and the current
+architecture test runner for software validation. The underlying regression
+tests and original five HAL-call fixtures remain available.

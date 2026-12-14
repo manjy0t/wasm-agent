@@ -95,7 +95,7 @@ impl CompileOptLevel {
 #[derive(Clone, Parser)]
 #[command(about = "Execute HAL workloads directly or through a real Wasm agent")]
 pub struct Args {
-    /// native skips agent.wasm and code caching; runtime reuse and execution limits remain.
+    /// native runs without the Wasm orchestration agent; execution limits remain.
     #[arg(long, value_enum, default_value = "wasm")]
     mode: Mode,
     /// Internal user broker launched only by the shared orchestration HAL.
@@ -300,7 +300,7 @@ async fn request(server: &Arc<Server>, value: Value) -> Result<Value> {
     if server.shared.args.mode == Mode::Native {
         ensure!(
             !job.reuse,
-            "no-agent mode has no code cache; submit with --cache bypass"
+            "request options do not match the selected execution profile"
         );
         ensure!(
             job.ticket.is_none(),
